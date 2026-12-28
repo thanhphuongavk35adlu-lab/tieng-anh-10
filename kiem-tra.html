@@ -70,6 +70,9 @@ input:focus{border-color:var(--orange);background:#fff}
 .fb .r b.k{color:#8a4a0a}
 .foot{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(251,246,238,.97);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .foot .btn{max-width:680px;margin:0 auto}
+.navrow{display:flex;gap:10px;max-width:680px;margin:0 auto}.navrow .btn{margin:0}.navrow #btnBack{flex:0 0 34%}
+.listbtn{display:inline-flex;align-items:center;gap:6px;float:right;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700;color:var(--navy);cursor:pointer;font-family:inherit;margin-bottom:10px}
+.cell.ok{cursor:pointer}
 .note{font-size:.8rem;color:var(--muted);text-align:center;margin-top:6px}
 /* passage */
 .ptools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
@@ -188,17 +191,18 @@ input:focus{border-color:var(--orange);background:#fff}
 <section id="sQuiz" class="hide">
   <div class="wrap"><div class="card" id="qCard"></div></div>
   <div class="foot">
-    <button class="btn" id="btnMain" disabled>Next question</button>
+    <div class="navrow"><button class="btn ghost hide" id="btnBack">← Back</button><button class="btn" id="btnMain" disabled>Next question</button></div>
     <div class="note" id="footNote">You cannot go back to previous questions.</div>
   </div>
 </section>
 
 <section id="sBoard" class="wrap hide">
   <div class="card">
-    <h2>Nộp bài</h2>
+    <h2>Kiểm tra lại bài trước khi nộp</h2>
     <div><span class="left" id="bLeft"></span></div>
     <p class="bmsg" id="bMsg"></p>
-    <div class="legend"><span><i style="background:var(--okbg);border:1px solid #9fd6b6"></i>Đã làm</span><span><i style="background:var(--bad)"></i>Chưa làm – chạm để làm</span></div>
+    <div class="legend"><span><i style="background:var(--okbg);border:1px solid #9fd6b6"></i>Đã làm</span><span><i style="background:var(--bad)"></i>Chưa làm</span></div>
+    <div class="small" style="margin-top:6px">Chạm vào ô số bất kỳ để mở lại câu đó.</div>
     <div class="grid" id="bGrid"></div>
     <button class="btn" id="btnSubmit">Nộp bài</button>
   </div>
@@ -227,6 +231,7 @@ input:focus{border-color:var(--orange);background:#fff}
         <button class="btn ghost" id="btnRetake">Làm lại bài</button>
       </div>
     </div>
+    <div id="testBtns" class="hide"><button class="btn green" id="btnAgain2">Làm lại (đề được xáo mới)</button></div>
     <div id="practiceBtns" class="hide">
       <button class="btn" id="btnReview">Xem lại bài & giải thích</button>
       <button class="btn green" id="btnAgain">Làm lại (đề được xáo mới)</button>
@@ -286,7 +291,7 @@ const CONFIG = {
   TEST_ID: "GS10-CK1-2026-L2",           // đổi mã này nếu muốn mọi em được làm lại từ đầu
   TITLE: "Kiểm tra Tiếng Anh 10 – Cuối học kì 1",
   SUBTITLE: "Global Success 10 · 50 câu · mỗi câu 0,2 điểm",
-  TOTAL_MINUTES: 45,                  // tổng thời gian làm bài (phút), hết giờ tự nộp
+  TOTAL_MINUTES: 25,                  // tổng thời gian làm bài (phút), hết giờ tự nộp
   MAX_WARNINGS: 3,                    // (bài kiểm tra) bị nhắc bao nhiêu lần thì tự nộp
   TEACHER_PIN: "2026"                 // chạm 5 lần vào dòng "© English Department" để mở công cụ giáo viên
 };
@@ -383,14 +388,14 @@ function initStart(prefill){
   $("modeBadge").className = "badge " + (IS_TEST ? "test" : "practice");
   const M = CONFIG.TOTAL_MINUTES;
   const rules = IS_TEST ? [
-    "Bài có 50 câu, hiện từng câu một. Thời gian làm bài: "+M+" phút, đồng hồ đếm ngược ở góc trên.",
-    "Làm xong sớm thì em bấm \"Nộp bài\" luôn, không cần chờ hết giờ. Hết "+M+" phút, bài tự động nộp.",
+    "Bài có 50 câu trắc nghiệm, thời gian "+M+" phút, đồng hồ đếm ngược ở góc trên.",
+    "Em được bấm \"← Back\" để quay lại sửa đáp án, hoặc bấm \"Danh sách câu\" để mở câu bất kỳ.",
+    "Phải làm đủ 50 câu mới bấm \"Nộp bài\" được. Hết "+M+" phút, bài tự động nộp.",
     "Phần đọc hiểu: em đọc bài trước rồi làm câu hỏi. Bấm 📖 Bài đọc để xem lại bài bất cứ lúc nào.",
-    "Câu đã làm thì không quay lại sửa được. Mỗi bạn có thứ tự câu hỏi và đáp án khác nhau.",
+    "Mỗi bạn có thứ tự câu hỏi và đáp án khác nhau.",
     "Không rời khỏi màn hình làm bài (chuyển ứng dụng, mở tab khác, tắt màn hình). Mỗi lần rời đi, em bị cô Phương nhắc 1 lần. Bị nhắc "+CONFIG.MAX_WARNINGS+" lần, bài tự động nộp.",
     "Tải lại trang cũng tính 1 lần nhắc.",
-    "Em chỉ được làm 1 lần. Kết quả tự động gửi về cho cô.",
-    "Nếu bị sự cố (bị out, sập máy, hết pin…), em báo cô để lấy mật khẩu làm lại. Mỗi em chỉ được làm lại 1 lần, cô tính điểm lần cao nhất.",
+    "Em được làm lại nhiều lần, mỗi lần đề được xáo mới. Kết quả mỗi lần đều gửi về cho cô.",
     "Nhập đúng họ tên có dấu và lớp của mình nhé."
   ] : [
     "Bài có 50 câu, hiện từng câu một. Thời gian làm bài: "+M+" phút, đồng hồ đếm ngược ở góc trên. Làm xong sớm thì bài nộp luôn, không cần chờ hết giờ. Hết giờ, bài tự động nộp.",
@@ -433,16 +438,6 @@ function beginAttempt(name, cls, retake){
 $("btnStart").addEventListener("click", async ()=>{
   $("startErr").textContent = ""; $("resetBox").classList.add("hide");
   const f = readForm(); if (!f) return;
-  if (IS_TEST){
-    const b = $("btnStart"); b.disabled = true; b.textContent = "Đang kiểm tra…";
-    const n = await serverAttempts(f.name, f.cls);
-    b.disabled = false; b.textContent = "Bắt đầu làm bài";
-    if (n === 1){
-      $("resetMsg").textContent = "Em đã nộp bài kiểm tra này rồi. Nếu bị sự cố (bị out, sập máy…), em báo cô để lấy mật khẩu làm lại. Mỗi em chỉ được làm lại 1 lần.";
-      $("resetErr").textContent = ""; $("inReset").value = ""; $("resetBox").classList.remove("hide"); return;
-    }
-    if (n !== null && n >= 2){ $("startErr").textContent = "Em đã nộp bài và đã làm lại 1 lần rồi. Nếu có nhầm lẫn, em báo cô nhé."; return; }
-  }
   beginAttempt(f.name, f.cls, false);
 });
 $("btnResetGo").addEventListener("click", ()=>{
@@ -508,7 +503,9 @@ function renderQuestion(){
   const qi = curQi(), q = QS[qi], n = S.order.indexOf(qi)+1, total = S.order.length;
   setTop("Question "+n+" / "+total);
   const checked = !IS_TEST && S.checked[qi];
-  let h = '<span class="sec">'+SEC_NAME[q.g]+'</span>';
+  let h = '';
+  if (IS_TEST) h += '<button class="listbtn" id="btnList">📋 Danh sách câu · '+Object.keys(S.ans).length+'/'+total+'</button>';
+  h += '<span class="sec">'+SEC_NAME[q.g]+'</span>';
   if (S.phase==="redo") h += '<span class="redo">Câu chưa làm</span>';
   if (q.g[0]==="R") h += '<button class="pbtn" id="btnPassage">📖 Bài đọc'+(q.h?' <span>· đoạn '+q.h[0]+'</span>':'')+'</button>';
   h += stemHTML(q) + '<div class="opts">';
@@ -517,6 +514,7 @@ function renderQuestion(){
   if (checked) h += fbHTML(qi);
   $("qCard").innerHTML = h;
   if ($("btnPassage")) $("btnPassage").addEventListener("click", ()=>openPassage(q.g, q.h));
+  if ($("btnList")) $("btnList").addEventListener("click", ()=>{ S.phase="board"; save(); renderBoard(); });
   const cur = S.ans[qi], k = keyOf(qi);
   document.querySelectorAll(".opt").forEach(b=>{
     const o = +b.dataset.o;
@@ -526,14 +524,17 @@ function renderQuestion(){
       if (!IS_TEST && S.checked[qi]) return;
       document.querySelectorAll(".opt").forEach(x=>x.classList.remove("on"));
       b.classList.add("on"); S.ans[qi] = o; save(); $("btnMain").disabled = false;
+      if ($("btnList")) $("btnList").textContent = "📋 Danh sách câu · "+Object.keys(S.ans).length+"/"+total;
     });
   });
   const btn = $("btnMain");
+  $("btnBack").classList.toggle("hide", !IS_TEST);
   if (IS_TEST){
-    btn.disabled = (cur===undefined);
-    btn.textContent = S.phase==="redo" ? "Lưu đáp án" : (S.pos===total-1 ? "Finish" : "Next question");
+    btn.disabled = false;
+    btn.textContent = S.pos===total-1 ? "Review & submit →" : "Next →";
     btn.className = "btn";
-    $("footNote").textContent = "You cannot go back to previous questions.";
+    $("btnBack").disabled = (S.pos===0);
+    $("footNote").textContent = "You can go back and change your answers.";
   } else if (!checked){
     btn.disabled = (cur===undefined); btn.textContent = "Check"; btn.className = "btn orange";
     $("footNote").textContent = "Chọn đáp án rồi bấm Check.";
@@ -558,10 +559,13 @@ $("btnMain").addEventListener("click", ()=>{
 
 function advanceTest(){
   closePassage();
-  if (S.phase==="redo"){ S.phase="board"; S.redoQi=null; save(); renderBoard(); return; }
   if (S.pos < S.order.length-1){ S.pos++; enterQuestion(); return; }
   S.phase="board"; save(); renderBoard();
 }
+$("btnBack").addEventListener("click", ()=>{
+  if (!S || S.status!=="running" || !IS_TEST || S.pos===0) return;
+  closePassage(); S.pos--; enterQuestion();
+});
 
 /* ---------- bài đọc toàn màn hình ---------- */
 function openPassage(g, h){
@@ -580,14 +584,14 @@ function renderBoard(){
   show("sBoard"); setWatermark(); fsChange();
   const miss = S.order.filter(qi=>S.ans[qi]===undefined);
   $("bGrid").innerHTML = S.order.map((qi,i)=>'<button class="cell '+(S.ans[qi]===undefined?'miss':'ok')+'" data-q="'+qi+'">'+(i+1)+'</button>').join("");
-  document.querySelectorAll(".cell.miss").forEach(c=>c.addEventListener("click", ()=>{
-    S.phase="redo"; S.redoQi=+c.dataset.q; enterQuestion();
+  document.querySelectorAll(".cell").forEach(c=>c.addEventListener("click", ()=>{
+    S.phase="main"; S.pos=S.order.indexOf(+c.dataset.q); enterQuestion();
   }));
   if (miss.length){
-    $("bMsg").innerHTML = '<span class="badmsg">Em còn '+miss.length+' câu chưa làm: câu '+miss.map(qi=>S.order.indexOf(qi)+1).join(", ")+'.</span> Chạm vào ô đỏ để làm nhé.';
+    $("bMsg").innerHTML = '<span class="badmsg">Em còn '+miss.length+' câu chưa làm: câu '+miss.map(qi=>S.order.indexOf(qi)+1).join(", ")+'.</span> Làm đủ 50 câu mới nộp được, chạm vào ô đỏ để làm nhé.';
     $("btnSubmit").disabled = true; $("btnSubmit").textContent = "Còn "+miss.length+" câu chưa làm";
   } else {
-    $("bMsg").innerHTML = '<span class="okmsg">✓ Em đã làm đủ 50 câu.</span> Bấm "Nộp bài" để hoàn thành.';
+    $("bMsg").innerHTML = '<span class="okmsg">✓ Em đã làm đủ 50 câu.</span> Muốn xem lại câu nào thì chạm vào ô số, xong thì bấm "Nộp bài".';
     $("btnSubmit").disabled = false; $("btnSubmit").textContent = "Nộp bài";
   }
   tick();
@@ -740,7 +744,8 @@ function renderResult(){
   $("rRows").innerHTML = rows.map(x=>'<div class="res-row"><span>'+x[0]+'</span><b>'+esc(x[1])+'</b></div>').join("");
   $("rCode").textContent = r.code;
   $("practiceBtns").classList.toggle("hide", IS_TEST);
-  $("retakeBox").classList.toggle("hide", !IS_TEST);
+  $("retakeBox").classList.add("hide");
+  $("testBtns").classList.toggle("hide", !IS_TEST);
   if (IS_TEST){
     const used = !!r.retake;
     $("retakeForm").classList.toggle("hide", used);
@@ -778,6 +783,7 @@ $("btnReview").addEventListener("click", ()=>{
   });
   box.innerHTML = h + '</div>'; box.classList.remove("hide"); $("btnReview").textContent = "Ẩn phần xem lại";
 });
+$("btnAgain2").addEventListener("click", ()=>$("btnAgain").click());
 $("btnAgain").addEventListener("click", ()=>{
   const pre = {name:S.name, cls:S.cls}; S = null; try{ localStorage.removeItem(LS_KEY); }catch(e){}
   $("wm").style.display="none"; $("wm").dataset.t=""; initStart(pre);
