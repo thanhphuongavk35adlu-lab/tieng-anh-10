@@ -237,6 +237,7 @@ input:focus{border-color:var(--orange);background:#fff}
       <button class="btn green" id="btnAgain">Làm lại (đề được xáo mới)</button>
     </div>
   </div>
+  <div id="wrongBox" class="hide"></div>
   <div id="reviewBox" class="hide"></div>
   <p class="note adminTap">© English Department</p>
 </section>
@@ -293,6 +294,7 @@ const CONFIG = {
   SUBTITLE: "Global Success 10 · 50 câu · mỗi câu 0,2 điểm",
   TOTAL_MINUTES: 25,                  // tổng thời gian làm bài (phút), hết giờ tự nộp
   MAX_WARNINGS: 3,                    // (bài kiểm tra) bị nhắc bao nhiêu lần thì tự nộp
+  SHOW_ANSWERS: false,                // nộp xong: false = chỉ báo câu sai; true = báo câu sai kèm đáp án đúng
   TEACHER_PIN: "2026"                 // chạm 5 lần vào dòng "© English Department" để mở công cụ giáo viên
 };
 /* ===================================================================== */
@@ -396,6 +398,7 @@ function initStart(prefill){
     "Không rời khỏi màn hình làm bài (chuyển ứng dụng, mở tab khác, tắt màn hình). Mỗi lần rời đi, em bị cô Phương nhắc 1 lần. Bị nhắc "+CONFIG.MAX_WARNINGS+" lần, bài tự động nộp.",
     "Tải lại trang cũng tính 1 lần nhắc.",
     "Em được làm lại nhiều lần, mỗi lần đề được xáo mới. Kết quả mỗi lần đều gửi về cho cô.",
+    "Nộp bài xong, em xem được ngay những câu mình làm sai.",
     "Nhập đúng họ tên có dấu và lớp của mình nhé."
   ] : [
     "Bài có 50 câu, hiện từng câu một. Thời gian làm bài: "+M+" phút, đồng hồ đếm ngược ở góc trên. Làm xong sớm thì bài nộp luôn, không cần chờ hết giờ. Hết giờ, bài tự động nộp.",
@@ -693,7 +696,10 @@ function finish(reason){
   const total = S.order.length, answered = S.order.filter(qi=>S.ans[qi]!==undefined).length, endedAt = now();
   S.status = "done";
   S.result = { reason, correct, answered, total, viol:S.viol, endedAt, code: makeCode(S.name,S.cls,correct,S.viol), uid: uid(), sent:false, retake: !!S.retake };
-  if (IS_TEST){ delete S.ans; delete S.opt; }
+  if (IS_TEST){
+    S.wrong = S.order.filter(qi=>S.ans[qi]!==keyOf(qi)).map(qi=>({ qi, n:S.order.indexOf(qi)+1, a:S.ans[qi], opt:S.opt[qi] }));
+    delete S.ans; delete S.opt;
+  }
   save();
   queueSend({ mode:MODE, testId:CONFIG.TEST_ID, uid:S.result.uid, name:S.name, cls:S.cls,
     score: Math.round(correct*10/total*100)/100, correct, total, answered, viol:S.viol, reason,
@@ -731,6 +737,31 @@ function updateSend(){
   box.classList.add("fail"); box.textContent = "⚠ Chưa gửi được (mạng yếu). Máy đang tự thử lại, em đừng đóng trang. Nếu vẫn không được, em chụp màn hình này gửi cô nhé."; showCode(true);
 }
 
+/* ---------- báo câu sai (bài kiểm tra) ---------- */
+function renderWrong(){
+  const box = $("wrongBox"), W = S.wrong;
+  if (!IS_TEST || !W){ box.classList.add("hide"); box.innerHTML = ""; return; }
+  const bad = W.filter(w=>w.a!==undefined), miss = W.filter(w=>w.a===undefined);
+  let h = '<div class="card" style="margin-top:14px">';
+  if (!W.length) h += '<h2>Các câu sai</h2><div class="okmsg">🎉 Em làm đúng hết, không sai câu nào!</div>';
+  else {
+    h += '<h2>'+(bad.length ? 'Em làm sai '+bad.length+' câu' : 'Các câu cần xem lại')+(miss.length ? (bad.length ? ', ' : ' · ')+'chưa làm '+miss.length+' câu' : '')+'</h2>';
+    if (bad.length) h += '<div class="badmsg">✗ Câu sai: '+bad.map(w=>w.n).join(", ")+'</div>';
+    if (miss.length) h += '<div class="small" style="margin-top:4px">○ Câu chưa làm: '+miss.map(w=>w.n).join(", ")+'</div>';
+    h += '<div class="small" style="margin-top:6px">Em đọc lại từng câu bên dưới, rồi bấm "Làm lại" để thử sức lần nữa nhé.</div>';
+    W.forEach(w=>{
+      const q = QS[w.qi], L = oi => "ABCD"[w.opt.indexOf(oi)], k = keyOf(w.qi);
+      h += '<div class="rv badq"><div class="h"><span>Question '+w.n+' · '+SEC_NAME[q.g]+'</span><span>'+(w.a===undefined?'○':'✗')+'</span></div>';
+      if (q.g[0]==="R") h += '<button class="pbtn wpass" data-g="'+q.g+'">📖 Bài đọc</button>';
+      h += stemHTML(q) + w.opt.map(oi=>'<div class="ans '+(oi===w.a?'no':(CONFIG.SHOW_ANSWERS&&oi===k?'ok':''))+'">'+L(oi)+'. '+q.o[oi]+(oi===w.a?' <b>✗ Your answer</b>':'')+(CONFIG.SHOW_ANSWERS&&oi===k?' <b>✓ Correct answer</b>':'')+'</div>').join("");
+      if (w.a===undefined) h += '<div class="ans no">Not answered</div>';
+      h += '</div>';
+    });
+  }
+  box.innerHTML = h + '</div>'; box.classList.remove("hide");
+  box.querySelectorAll(".wpass").forEach(b=>b.addEventListener("click", ()=>openPassage(b.dataset.g, null)));
+}
+
 function renderResult(){
   show("sResult"); $("fsBar").classList.add("hide"); setWatermark();
   const r = S.result, score = r.correct*10/r.total;
@@ -753,6 +784,7 @@ function renderResult(){
     $("inReset2").value = ""; $("resetErr2").textContent = "";
   }
   $("reviewBox").classList.add("hide"); $("btnReview").textContent = "Xem lại bài & giải thích";
+  renderWrong();
   sendTried = false; updateSend();
 }
 
